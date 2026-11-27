@@ -45,7 +45,21 @@ def build_index(records, key):
     Example: records with ids A, B, A  ->  ({"A": ..., "B": ...}, ["A"])
     Target: expected O(n) time.
     """
-    raise NotImplementedError("Part 1: build_index")
+    if not records:
+        return {}, []
+    if key is None:
+        return {}, []
+    index = {}
+    duplicates = []
+    seen = set()
+    for record in records:
+        value = record[key]
+        if value in seen:
+            duplicates.append(value)
+        else:
+            seen.add(value)
+            index[value] = record
+    return index, duplicates
 
 
 # =====================================================================
@@ -60,8 +74,26 @@ def merge_sort(items, key=lambda x: x):
            3) merge the two sorted halves: repeatedly take the smaller front item
               (when the keys are equal, take from the LEFT half -> stable)
     Target: O(n log n).
+    
+
     """
-    raise NotImplementedError("Part 2: merge_sort")
+    if len(items) <= 1:
+        return list(items)
+    mid = len(items) // 2
+    left = merge_sort(items[:mid], key=key)
+    right = merge_sort(items[mid:], key=key)
+    result = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if key(left[i]) <= key(right[j]):
+            result.append(left[i])
+            i += 1
+        else:
+            result.append(right[j])
+            j += 1
+    result.extend(left[i:])
+    result.extend(right[j:])
+    return result
 
 
 def lower_bound(sorted_items, target, key=lambda x: x):
@@ -73,7 +105,14 @@ def lower_bound(sorted_items, target, key=lambda x: x):
     Example: [1, 3, 3, 5, 9] with target 3 -> 1,  target 4 -> 3,  target 10 -> 5
     Target: O(log n).  Keep two pointers lo, hi and halve the range each step.
     """
-    raise NotImplementedError("Part 2: lower_bound")
+    low, high = 0, len(sorted_items)
+    while low < high:
+        mid = (low + high) // 2
+        if key(sorted_items[mid]) < target:
+            low = mid + 1
+        else:
+            high = mid
+    return low
 
 
 # =====================================================================
@@ -98,18 +137,58 @@ class MinHeap:
 
     def push(self, priority, item):
         """Add an item. Append at the end, then 'bubble up'. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.push")
+        entry = (priority, self._count, item)
+        self._count += 1
+        self._a.append(entry)
+        self._bubble_up(len(self._a) - 1)
+
+    def _bubble_up(self, i):
+        while i > 0:
+            parent = (i - 1) // 2
+            if self._a[i] < self._a[parent]:
+                self._a[i], self._a[parent] = self._a[parent], self._a[i]
+                i = parent
+            else:
+                break
 
     def peek(self):
         """Return (priority, item) with the smallest priority without removing it.
         Raise IndexError if the heap is empty. O(1)."""
-        raise NotImplementedError("Part 3: MinHeap.peek")
+        if not self._a:
+            raise IndexError("peek from empty heap")
+        priority, _, item = self._a[0]
+        return (priority, item)
 
     def pop(self):
         """Remove and return (priority, item) with the smallest priority.
         Move the last entry to the top, then 'bubble down'.
         Raise IndexError if the heap is empty. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.pop")
+        if not self._a:
+            raise IndexError("pop from empty heap")
+        last_entry = self._a.pop()
+        if not self._a:
+            priority, _, item = last_entry
+            return (priority, item)
+        ret_entry = self._a[0]
+        self._a[0] = last_entry
+        self._bubble_down(0)
+        priority, _, item = ret_entry
+        return (priority, item)
+
+    def _bubble_down(self, i):
+        n = len(self._a)
+        while True:
+            left = 2 * i + 1
+            right = 2 * i + 2
+            smallest = i
+            if left < n and self._a[left] < self._a[smallest]:
+                smallest = left
+            if right < n and self._a[right] < self._a[smallest]:
+                smallest = right
+            if smallest == i:
+                break
+            self._a[i], self._a[smallest] = self._a[smallest], self._a[i]
+            i = smallest
 
 
 # =====================================================================
@@ -214,7 +293,29 @@ def kmp_search(text, pattern):
     2) scan the text once, never moving backwards in the text
     Target: O(n + m).  Do not use str.find, str.index, `in` on strings, or re.
     """
-    raise NotImplementedError("Part 7: kmp_search")
+    if not pattern:
+        return []
+    m = len(pattern)
+    fail = [0] * m
+    j = 0
+    for i in range(1, m):
+        while j > 0 and pattern[i] != pattern[j]:
+            j = fail[j - 1]
+        if pattern[i] == pattern[j]:
+            j += 1
+            fail[i] = j
+    result = []
+    n = len(text)
+    j = 0
+    for i in range(n):
+        while j > 0 and text[i] != pattern[j]:
+            j = fail[j - 1]
+        if text[i] == pattern[j]:
+            j += 1
+        if j == m:
+            result.append(i - m + 1)
+            j = fail[j - 1]
+    return result
 
 
 # =====================================================================
