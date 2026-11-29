@@ -207,7 +207,25 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 4: greedy_select")
+    if capacity <= 0 or not items:
+        return [], 0, 0
+
+    ordered = merge_sort(
+        items,
+        key=lambda item: -item["value"] / item["weight"]
+    )
+
+    chosen_ids = []
+    total_value = 0
+    total_weight = 0
+
+    for item in ordered:
+        if total_weight + item["weight"] <= capacity:
+            chosen_ids.append(item["id"])
+            total_value += item["value"]
+            total_weight += item["weight"]
+
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
@@ -225,7 +243,46 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    if capacity <= 0 or not items:
+        return [], 0, 0
+
+    n = len(items)
+
+    # Make a DP table with n+1 rows and capacity+1 columns
+    best = [[0] * (capacity + 1) for _ in range(n + 1)]
+
+    # Fill the table
+    for i in range(1, n + 1):
+        weight = items[i - 1]["weight"]
+        value = items[i - 1]["value"]
+
+        for c in range(capacity + 1):
+            # Option 1: skip the current package
+            best[i][c] = best[i - 1][c]
+
+            # Option 2: take the package if it fits
+            if weight <= c:
+                take = best[i - 1][c - weight] + value
+
+                if take > best[i][c]:
+                    best[i][c] = take
+
+    # Work backwards to find which packages were selected
+    chosen_ids = []
+    total_weight = 0
+    c = capacity
+
+    for i in range(n, 0, -1):
+        if best[i][c] != best[i - 1][c]:
+            item = items[i - 1]
+            chosen_ids.append(item["id"])
+            total_weight += item["weight"]
+            c -= item["weight"]
+
+    # Original package order
+    chosen_ids.reverse()
+
+    return chosen_ids, best[n][capacity], total_weight
 
 
 # =====================================================================
