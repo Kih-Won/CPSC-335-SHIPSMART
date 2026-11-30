@@ -298,7 +298,27 @@ def bfs_reachable(graph, start, blocked_edge=None):
     Return a dict  node -> number of hops from start  for every reachable node
     (start itself has 0). Use collections.deque as the queue. Target: O(V + E).
     """
-    raise NotImplementedError("Part 6: bfs_reachable")
+    
+    hops = {start: 0}
+    queue = deque([start])
+
+    while queue:
+        node = queue.popleft()
+
+        for neighbor, _ in graph.get(node, []):
+            # Ignore the closed road in both directions
+            if blocked_edge is not None:
+                u, v = blocked_edge
+                if (node == u and neighbor == v) or (node == v and neighbor == u):
+                    continue
+
+            # Visit locations that have not been visited
+            if neighbor not in hops:
+                hops[neighbor] = hops[node] + 1
+                queue.append(neighbor)
+
+    return hops
+
 
 
 def dijkstra(graph, start):
@@ -309,7 +329,30 @@ def dijkstra(graph, start):
       prev[node] : the node just before it on that path (prev[start] = None)
     Only reachable nodes appear in dist and prev. Target: O((V + E) log V).
     """
-    raise NotImplementedError("Part 6: dijkstra")
+    
+    dist = {start: 0}
+    prev = {start: None}
+    heap = MinHeap()
+    heap.push(0, start)
+
+    while len(heap):
+        distance, node = heap.pop()
+
+        # Ignore outdated entries in the heap
+        if distance != dist[node]:
+            continue
+
+        for neighbor, weight in graph.get(node, []):
+            new_distance = distance + weight
+
+            # Update the distance if a shorter path is found
+            if neighbor not in dist or new_distance < dist[neighbor]:
+                dist[neighbor] = new_distance
+                prev[neighbor] = node
+                heap.push(new_distance, neighbor)
+
+    return dist, prev
+
 
 
 def path_to(prev, target):
@@ -334,7 +377,45 @@ def mst_kruskal(nodes, edges):
     in different components. Return (tree_edges, total_cost), tree_edges as
     (u, v, cost) in the order added. Target: O(E log E).
     """
-    raise NotImplementedError("Part 6: mst_kruskal")
+    
+    parent = {node: node for node in nodes}
+    rank = {node: 0 for node in nodes}
+
+    def find(node):
+        # Find the root of the component
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    tree_edges = []
+    total_cost = 0
+
+    for u, v, cost in merge_sort(edges, key=lambda edge: edge[2]):
+        root_u = find(u)
+        root_v = find(v)
+
+        # Skip edges that would create a cycle
+        if root_u == root_v:
+            continue
+
+        # Connect the two components using union by rank
+        if rank[root_u] < rank[root_v]:
+            parent[root_u] = root_v
+        else:
+            parent[root_v] = root_u
+
+            if rank[root_u] == rank[root_v]:
+                rank[root_u] += 1
+
+        tree_edges.append((u, v, cost))
+        total_cost += cost
+
+        if len(tree_edges) == len(parent) - 1:
+            break
+
+    return tree_edges, total_cost
+
 
 
 # =====================================================================
@@ -392,7 +473,23 @@ def tour_brute_force(start, stops, dist):
     (do not repeat start at the end). If stops is empty return ([start], 0).
     Target: O(n!) - only for about 9 stops or fewer.
     """
-    raise NotImplementedError("Part 8: tour_brute_force")
+    
+    if not stops:
+        return [start], 0
+
+    best_order = None
+    best_cost = float("inf")
+
+    for route in permutations(stops):
+        order = [start, *route]
+        cost = tour_cost(order, dist)
+
+        if best_order is None or cost < best_cost:
+            best_order = order
+            best_cost = cost
+
+    return best_order, best_cost
+
 
 
 def tour_heuristic(start, stops, dist):
@@ -404,7 +501,62 @@ def tour_heuristic(start, stops, dist):
        reversal helps
     Return (order, cost) in the same format as tour_brute_force.
     """
-    raise NotImplementedError("Part 8: tour_heuristic")
+    
+    if not stops:
+        return [start], 0
+
+    # Nearest neighbor: build the first route.
+    remaining = list(stops)
+    order = [start]
+
+    while remaining:
+        current = order[-1]
+        closest = 0
+
+        for i in range(1, len(remaining)):
+            if dist[current][remaining[i]] < dist[current][remaining[closest]]:
+                closest = i
+
+        order.append(remaining.pop(closest))
+
+    # 2-opt: find the best improving reversal in each pass.
+    cost = tour_cost(order, dist)
+    n = len(order)
+
+    while True:
+        best_change = 0
+        best_segment = None
+
+        for i in range(1, n - 1):
+            internal_change = 0
+
+            for j in range(i + 1, n):
+                a, b = order[i - 1], order[i]
+                c, d = order[j], order[(j + 1) % n]
+
+                internal_change += dist[c][order[j - 1]] - dist[order[j - 1]][c]
+
+                change = (dist[a][c] + dist[b][d]
+                          - dist[a][b] - dist[c][d] + internal_change)
+
+                if change < best_change:
+                    best_change = change
+                    best_segment = (i, j)
+
+        if best_segment is None:
+            break
+
+        i, j = best_segment
+        candidate = order[:i] + order[i:j + 1][::-1] + order[j + 1:]
+        new_cost = tour_cost(candidate, dist)
+
+        if new_cost >= cost:
+            break
+
+        order, cost = candidate, new_cost
+
+    return order, cost
+
 
 
 # =====================================================================
